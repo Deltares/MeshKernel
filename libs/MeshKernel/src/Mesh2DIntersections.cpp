@@ -29,7 +29,9 @@
 
 #include "MeshKernel/Exceptions.hpp"
 #include "MeshKernel/Mesh2DIntersections.hpp"
+#include "MeshKernel/MeshEdgeCenters.hpp"
 #include "MeshKernel/Operations.hpp"
+#include "MeshKernel/Utilities/RTreeFactory.hpp"
 
 using namespace meshkernel;
 
@@ -77,6 +79,102 @@ std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed(const Mesh2D& me
         const Point maxSeg{std::max(polyLine[segmentIndex].x, polyLine[segmentIndex + 1].x), std::max(polyLine[segmentIndex].y, polyLine[segmentIndex + 1].y)};
 
         for (UInt edgeIndex = 0; edgeIndex < mesh.GetNumEdges(); ++edgeIndex)
+        {
+
+            // edge already crossed, nothing to do
+            if (vistedEdges[edgeIndex])
+            {
+                continue;
+            }
+
+            if (checkOnlyBoundarySegments && !mesh.IsEdgeOnBoundary(edgeIndex))
+            {
+                continue;
+            }
+
+            if (!mesh.IsValidEdge(edgeIndex))
+            {
+                continue;
+            }
+
+            const Point startNode = mesh.Node(mesh.GetEdge(edgeIndex).first);
+            const Point endNode = mesh.Node(mesh.GetEdge(edgeIndex).second);
+
+            const Point minEdge{std::min(startNode.x, endNode.x), std::min(startNode.y, endNode.y)};
+            const Point maxEdge{std::max(startNode.x, endNode.x), std::max(startNode.y, endNode.y)};
+
+            if (maxEdge.x < minSeg.x or minEdge.x > maxSeg.x or maxEdge.y < minSeg.y or minEdge.y > maxSeg.y)
+            {
+                continue;
+            }
+
+            const auto [isEdgeCrossed,
+                        intersectionPoint,
+                        crossProductValue,
+                        intersectionAngle,
+                        adimensionalPolylineSegmentDistance,
+                        adimensionalEdgeDistance] = AreSegmentsCrossing(polyLine[segmentIndex],
+                                                                        polyLine[segmentIndex + 1],
+                                                                        startNode,
+                                                                        endNode,
+                                                                        false,
+                                                                        mesh.m_projection);
+            if (!isEdgeCrossed)
+            {
+                continue;
+            }
+
+            crossedSegmentIndex = segmentIndex;
+            crossedEdgeIndex = edgeIndex;
+            isSeedFound = true;
+            break;
+        }
+
+        if (isSeedFound)
+        {
+            break;
+        }
+    }
+
+    return {crossedEdgeIndex, crossedSegmentIndex};
+}
+
+std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed2(const Mesh2D& mesh,
+                                                                 RTreeBase& rtree,
+                                                                 const std::vector<Point>& polyLine,
+                                                                 const UInt polygonIndexStart,
+                                                                 const bool checkOnlyBoundarySegments,
+                                                                 const std::vector<Boolean>& vistedEdges) const
+{
+
+    UInt crossedSegmentIndex = constants::missing::uintValue;
+    UInt crossedEdgeIndex = constants::missing::uintValue;
+    bool isSeedFound = false;
+
+    std::vector<UInt> edgeIndices;
+
+    // Find starting edge and segment
+    for (UInt segmentIndex = polygonIndexStart; segmentIndex < polyLine.size() - 1; ++segmentIndex)
+    {
+        const Point minSeg{std::min(polyLine[segmentIndex].x, polyLine[segmentIndex + 1].x), std::min(polyLine[segmentIndex].y, polyLine[segmentIndex + 1].y)};
+        const Point maxSeg{std::max(polyLine[segmentIndex].x, polyLine[segmentIndex + 1].x), std::max(polyLine[segmentIndex].y, polyLine[segmentIndex + 1].y)};
+
+        double radius = ComputeSquaredDistance(polyLine[segmentIndex], polyLine[segmentIndex + 1], mesh.m_projection);
+
+        rtree.SearchPoints(polyLine[segmentIndex], radius);
+
+        edgeIndices.reserve(rtree.GetQueryResultSize());
+        edgeIndices.clear();
+
+        for (UInt i = 0; i < rtree.GetQueryResultSize(); ++i)
+        {
+            edgeIndices.push_back(rtree.GetQueryResult(i));
+        }
+
+        // Sort edges in order to, at least attempt, to keep the same order of finiding the seed edge as before.
+        std::ranges::sort(edgeIndices);
+
+        for (UInt edgeIndex : edgeIndices)
         {
 
             // edge already crossed, nothing to do
@@ -329,13 +427,18 @@ void Mesh2DIntersections::Compute(const std::vector<Point>& polyLine)
     // The first check for intersection seed must check all edges in the mesh, so initialise to false.
     bool checkOnlyBoundarySegments = false;
 
+    auto rtree = RTreeFactory::Create(m_mesh.m_projection);
+    std::vector<Point> edgeCentres = algo::ComputeEdgeCentres(m_mesh);
+    rtree->BuildTree(edgeCentres);
+
     // keep traversing the polyline as long crossed edges are found
     while (true)
     {
 
         // find the seed
-        const auto [crossedEdgeIndex, crossedSegmentIndex] = GetIntersectionSeed(
+        const auto [crossedEdgeIndex, crossedSegmentIndex] = GetIntersectionSeed2(
             m_mesh,
+            *rtree,
             polyLine,
             polygonIndexStart,
             checkOnlyBoundarySegments,
