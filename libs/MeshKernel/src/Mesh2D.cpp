@@ -2407,7 +2407,7 @@ std::vector<int> Mesh2D::NodeMaskFromPolygon(const Polygons& polygon, bool insid
     std::vector<int> nodeMask(GetNumNodes(), 0);
     const auto nodeIsInPolygon = polygon.PointsInPolygons(m_nodes);
 
-    #pragma omp parallel for
+#pragma omp parallel for
     for (int i = 0; i < static_cast<int>(nodeMask.size()); ++i)
     {
         nodeMask[i] = static_cast<int>(inside == nodeIsInPolygon[i]);
