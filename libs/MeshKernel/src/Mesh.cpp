@@ -1186,9 +1186,7 @@ bool Mesh::IsValidEdge(const UInt edgeId) const
         throw ConstraintError("The edge index is out of bounds. {} >= {}.", edgeId, m_edges.size());
     }
 
-    // Is it necessary to also check the vlaidity of the end nodes?
-    return m_edges[edgeId].first != constants::missing::uintValue && m_edges[edgeId].second != constants::missing::uintValue &&
-           m_nodes[m_edges[edgeId].first].IsValid() && m_nodes[m_edges[edgeId].second].IsValid();
+    return m_edges[edgeId].first != constants::missing::uintValue && m_edges[edgeId].second != constants::missing::uintValue;
 }
 
 bool Mesh::IsValidFace(const UInt faceId) const
