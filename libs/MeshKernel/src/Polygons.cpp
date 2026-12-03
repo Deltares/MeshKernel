@@ -303,16 +303,6 @@ std::tuple<bool, meshkernel::UInt> Polygons::IsPointInPolygons(const Point& poin
             // Point can be found in an hole in the polygon
             break;
         }
-        // if (enclosure.ContainsRegion(point) == PolygonalEnclosure::Region::Exterior)
-        // {
-        //     return {true, i};
-        // }
-
-        // if (enclosure.ContainsRegion(point) == PolygonalEnclosure::Region::Interior)
-        // {
-        //     // Point can be found in an hole in the polygon
-        //     break;
-        // }
     }
 
     return {false, constants::missing::uintValue};
@@ -324,11 +314,12 @@ bool Polygons::IsPointInAnyPolygon(const Point& point) const
     return isInPolygon;
 }
 
-std::vector<bool> Polygons::PointsInPolygons(const std::vector<Point>& points) const
+std::vector<meshkernel::Boolean> Polygons::PointsInPolygons(const std::vector<Point>& points) const
 {
-    std::vector<bool> result(points.size(), false);
+    std::vector<Boolean> result(points.size(), false);
 
-    for (UInt i = 0; i < points.size(); ++i)
+#pragma omp parallel for
+    for (int i = 0; i < static_cast<int>(points.size()); ++i)
     {
         const auto [isInPolygon, polygonIndex] = IsPointInPolygons(points[i]);
         result[i] = isInPolygon;
