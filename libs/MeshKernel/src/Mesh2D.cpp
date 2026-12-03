@@ -1684,10 +1684,12 @@ std::vector<bool> Mesh2D::FilterBasedOnMetric(Location location,
 
 void Mesh2D::FindNodesToDelete(const Polygons& polygon,
                                const bool invertDeletion,
-                               std::vector<bool>& isNodeInsidePolygon,
-                               std::vector<bool>& deleteNode) const
+                               std::vector<Boolean>& isNodeInsidePolygon,
+                               std::vector<Boolean>& deleteNode) const
 {
-    for (UInt n = 0; n < GetNumNodes(); ++n)
+
+#pragma omp parallel for
+    for (int n = 0; n < static_cast<int>(GetNumNodes()); ++n)
     {
         if (m_nodes[n].IsValid())
         {
@@ -1707,12 +1709,13 @@ void Mesh2D::FindNodesToDelete(const Polygons& polygon,
     }
 }
 
-std::vector<bool> Mesh2D::FindFacesEntirelyInsidePolygon(const std::vector<bool>& isNodeInsidePolygon) const
+std::vector<meshkernel::Boolean> Mesh2D::FindFacesEntirelyInsidePolygon(const std::vector<Boolean>& isNodeInsidePolygon) const
 {
 
-    std::vector<bool> isFaceCompletlyIncludedInPolygon(GetNumFaces(), true);
+    std::vector<Boolean> isFaceCompletlyIncludedInPolygon(GetNumFaces(), true);
 
-    for (UInt f = 0; f < GetNumFaces(); ++f)
+#pragma omp parallel for
+    for (int f = 0; f < static_cast<int>(GetNumFaces()); ++f)
     {
         for (UInt n = 0; n < GetNumFaceEdges(f); ++n)
         {
@@ -1729,11 +1732,11 @@ std::vector<bool> Mesh2D::FindFacesEntirelyInsidePolygon(const std::vector<bool>
 }
 
 void Mesh2D::DeletedMeshNodesAndEdges(const std::function<bool(UInt)>& excludedFace,
-                                      std::vector<bool>& deleteNode,
+                                      std::vector<Boolean>& deleteNode,
                                       CompoundUndoAction& deleteMeshAction)
 {
     std::vector<std::uint8_t> nodeEdgeCount(m_nodesNumEdges);
-    std::vector<bool> includeFacePolygon(GetNumFaces(), false);
+    std::vector<Boolean> includeFacePolygon(GetNumFaces(), false);
 
     for (UInt e = 0; e < GetNumEdges(); ++e)
     {
@@ -2032,12 +2035,12 @@ std::unique_ptr<meshkernel::UndoAction> Mesh2D::DeleteMesh(const Polygons& polyg
     const auto& faceIntersections = mesh2DIntersections.FaceIntersections();
 
     // Find faces with all nodes inside the polygon
-    std::vector<bool> isNodeInsidePolygon(GetNumNodes(), false);
-    std::vector<bool> deleteNode(GetNumNodes(), invertDeletion);
+    std::vector<Boolean> isNodeInsidePolygon(GetNumNodes(), false);
+    std::vector<Boolean> deleteNode(GetNumNodes(), invertDeletion);
 
     FindNodesToDelete(polygon, invertDeletion, isNodeInsidePolygon, deleteNode);
 
-    std::vector<bool> isFaceCompletlyIncludedInPolygon(FindFacesEntirelyInsidePolygon(isNodeInsidePolygon));
+    std::vector<Boolean> isFaceCompletlyIncludedInPolygon(FindFacesEntirelyInsidePolygon(isNodeInsidePolygon));
 
     std::function<bool(UInt)> excludedFace;
 
@@ -2402,20 +2405,12 @@ std::vector<int> Mesh2D::NodeMaskFromEdgeMask(std::vector<int> const& edgeMask) 
 std::vector<int> Mesh2D::NodeMaskFromPolygon(const Polygons& polygon, bool inside) const
 {
     std::vector<int> nodeMask(GetNumNodes(), 0);
-    const auto nodePolygonIndices = polygon.PointsInPolygons(m_nodes);
+    const auto nodeIsInPolygon = polygon.PointsInPolygons(m_nodes);
 
-    for (UInt i = 0; i < nodeMask.size(); ++i)
+#pragma omp parallel for
+    for (int i = 0; i < static_cast<int>(nodeMask.size()); ++i)
     {
-        bool isInPolygon = nodePolygonIndices[i];
-        if (!inside)
-        {
-            isInPolygon = !isInPolygon;
-        }
-        nodeMask[i] = 0;
-        if (isInPolygon)
-        {
-            nodeMask[i] = 1;
-        }
+        nodeMask[i] = static_cast<int>(inside == nodeIsInPolygon[i]);
     }
 
     return nodeMask;

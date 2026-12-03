@@ -111,8 +111,7 @@ namespace meshkernel
                                                    const std::vector<Point>& polyLine,
                                                    const UInt polygonIndexStart,
                                                    const bool checkOnlyBoundarySegments,
-                                                   const std::vector<BoundingBox>& polyLineBoundingBoxes,
-                                                   const std::vector<bool>& vistedEdges) const;
+                                                   const std::vector<Boolean>& vistedEdges) const;
 
         /// @brief Gets the next edge intersection
         /// @returns The intersection seed
@@ -130,8 +129,8 @@ namespace meshkernel
                                 UInt currentCrossingEdge,
                                 UInt currentFaceIndex,
                                 UInt segmentIndex,
-                                std::vector<bool>& vistedEdges,
-                                std::vector<bool>& vistedFace,
+                                std::vector<Boolean>& vistedEdges,
+                                std::vector<Boolean>& vistedFace,
                                 std::queue<std::array<UInt, 2>>& crossingEdges);
 
         /// @brief Update edge intersections

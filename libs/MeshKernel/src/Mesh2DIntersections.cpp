@@ -63,9 +63,9 @@ std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed(const Mesh2D& me
                                                                 const std::vector<Point>& polyLine,
                                                                 const UInt polygonIndexStart,
                                                                 const bool checkOnlyBoundarySegments,
-                                                                const std::vector<BoundingBox>& polyLineBoundingBoxes,
-                                                                const std::vector<bool>& vistedEdges) const
+                                                                const std::vector<Boolean>& vistedEdges) const
 {
+
     UInt crossedSegmentIndex = constants::missing::uintValue;
     UInt crossedEdgeIndex = constants::missing::uintValue;
     bool isSeedFound = false;
@@ -73,8 +73,12 @@ std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed(const Mesh2D& me
     // Find starting edge and segment
     for (UInt segmentIndex = polygonIndexStart; segmentIndex < polyLine.size() - 1; ++segmentIndex)
     {
+        const Point minSeg{std::min(polyLine[segmentIndex].x, polyLine[segmentIndex + 1].x), std::min(polyLine[segmentIndex].y, polyLine[segmentIndex + 1].y)};
+        const Point maxSeg{std::max(polyLine[segmentIndex].x, polyLine[segmentIndex + 1].x), std::max(polyLine[segmentIndex].y, polyLine[segmentIndex + 1].y)};
+
         for (UInt edgeIndex = 0; edgeIndex < mesh.GetNumEdges(); ++edgeIndex)
         {
+
             // edge already crossed, nothing to do
             if (vistedEdges[edgeIndex])
             {
@@ -86,12 +90,18 @@ std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed(const Mesh2D& me
                 continue;
             }
 
-            if (!m_meshBoundingBox.Overlaps(polyLineBoundingBoxes[segmentIndex]))
+            if (!mesh.IsValidEdge(edgeIndex))
             {
                 continue;
             }
 
-            if (!m_meshEdgesBoundingBoxes[edgeIndex].Overlaps(polyLineBoundingBoxes[segmentIndex]))
+            const Point startNode = mesh.Node(mesh.GetEdge(edgeIndex).first);
+            const Point endNode = mesh.Node(mesh.GetEdge(edgeIndex).second);
+
+            const Point minEdge{std::min(startNode.x, endNode.x), std::min(startNode.y, endNode.y)};
+            const Point maxEdge{std::max(startNode.x, endNode.x), std::max(startNode.y, endNode.y)};
+
+            if (maxEdge.x < minSeg.x or minEdge.x > maxSeg.x or maxEdge.y < minSeg.y or minEdge.y > maxSeg.y)
             {
                 continue;
             }
@@ -103,8 +113,8 @@ std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed(const Mesh2D& me
                         adimensionalPolylineSegmentDistance,
                         adimensionalEdgeDistance] = AreSegmentsCrossing(polyLine[segmentIndex],
                                                                         polyLine[segmentIndex + 1],
-                                                                        mesh.Node(mesh.GetEdge(edgeIndex).first),
-                                                                        mesh.Node(mesh.GetEdge(edgeIndex).second),
+                                                                        startNode,
+                                                                        endNode,
                                                                         false,
                                                                         mesh.m_projection);
             if (!isEdgeCrossed)
@@ -208,8 +218,8 @@ void Mesh2DIntersections::IntersectFaceEdges(const std::vector<Point>& polyLine,
                                              UInt currentCrossingEdge,
                                              UInt currentFaceIndex,
                                              UInt segmentIndex,
-                                             std::vector<bool>& vistedEdges,
-                                             std::vector<bool>& vistedFace,
+                                             std::vector<Boolean>& vistedEdges,
+                                             std::vector<Boolean>& vistedFace,
                                              std::queue<std::array<UInt, 2>>& crossingEdges)
 {
     for (UInt e = 0; e < m_mesh.m_facesEdges[currentFaceIndex].size(); ++e)
@@ -292,16 +302,27 @@ void Mesh2DIntersections::Compute(const std::vector<Point>& polyLine)
 
     std::vector<double> cumulativeLength(polyLine.size(), 0.0);
     std::vector<BoundingBox> polyLineBoundingBoxes(polyLine.size() - 1);
-    for (UInt i = 1; i < polyLineSize; ++i)
-    {
-        cumulativeLength[i] = cumulativeLength[i - 1] + ComputeDistance(polyLine[i], polyLine[i - 1], m_mesh.m_projection);
 
+#pragma omp parallel for
+    for (int i = 1; i < static_cast<int>(polyLineSize); ++i)
+    {
+        // Compute the distance between consecutive polyline points and create the bounding box for the segment.
+        // The expensive part of computing the length of each segment is done in parallel.
+        cumulativeLength[i] = ComputeDistance(polyLine[i], polyLine[i - 1], m_mesh.m_projection);
         polyLineBoundingBoxes[i - 1] = BoundingBox::CreateBoundingBox(polyLine[i - 1], polyLine[i]);
     }
 
+    cumulativeLength[0] = 0.0;
+
+    for (UInt i = 1; i < polyLineSize; ++i)
+    {
+        // Accumulate the distance along the polyline to get the cumulative length.
+        cumulativeLength[i] += cumulativeLength[i - 1];
+    }
+
     std::queue<std::array<UInt, 2>> crossingEdges;
-    std::vector<bool> vistedEdges(m_mesh.GetNumEdges(), false);
-    std::vector<bool> vistedFaces(m_mesh.GetNumEdges(), false);
+    std::vector<Boolean> vistedEdges(m_mesh.GetNumEdges(), false);
+    std::vector<Boolean> vistedFaces(m_mesh.GetNumFaces(), false);
 
     // Keep a track of the last polygon segment that checked
     UInt polygonIndexStart = 0;
@@ -311,13 +332,13 @@ void Mesh2DIntersections::Compute(const std::vector<Point>& polyLine)
     // keep traversing the polyline as long crossed edges are found
     while (true)
     {
+
         // find the seed
         const auto [crossedEdgeIndex, crossedSegmentIndex] = GetIntersectionSeed(
             m_mesh,
             polyLine,
             polygonIndexStart,
             checkOnlyBoundarySegments,
-            polyLineBoundingBoxes,
             vistedEdges);
 
         polygonIndexStart = crossedSegmentIndex;
@@ -344,6 +365,7 @@ void Mesh2DIntersections::Compute(const std::vector<Point>& polyLine)
                 {
                     continue;
                 }
+
                 IntersectFaceEdges(polyLine,
                                    polyLineBoundingBoxes,
                                    cumulativeLength,
