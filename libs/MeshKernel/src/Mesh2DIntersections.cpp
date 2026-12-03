@@ -303,15 +303,26 @@ void Mesh2DIntersections::Compute(const std::vector<Point>& polyLine)
     std::vector<double> cumulativeLength(polyLine.size(), 0.0);
     std::vector<BoundingBox> polyLineBoundingBoxes(polyLine.size() - 1);
 
+#pragma omp parallel for
+    for (int i = 1; i < static_cast<int>(polyLineSize); ++i)
+    {
+        // Compute the distance between consecutive polyline points and create the bounding box for the segment.
+        // The expensive part of computing the length of each segment is done in parallel.
+        cumulativeLength[i] = ComputeDistance(polyLine[i], polyLine[i - 1], m_mesh.m_projection);
+        polyLineBoundingBoxes[i - 1] = BoundingBox::CreateBoundingBox(polyLine[i - 1], polyLine[i]);
+    }
+
+    cumulativeLength[0] = 0.0;
+
     for (UInt i = 1; i < polyLineSize; ++i)
     {
-        cumulativeLength[i] = cumulativeLength[i - 1] + ComputeDistance(polyLine[i], polyLine[i - 1], m_mesh.m_projection);
-        polyLineBoundingBoxes[i - 1] = BoundingBox::CreateBoundingBox(polyLine[i - 1], polyLine[i]);
+        // Accumulate the distance along the polyline to get the cumulative length.
+        cumulativeLength[i] += cumulativeLength[i - 1];
     }
 
     std::queue<std::array<UInt, 2>> crossingEdges;
     std::vector<Boolean> vistedEdges(m_mesh.GetNumEdges(), false);
-    std::vector<Boolean> vistedFaces(m_mesh.GetNumEdges(), false);
+    std::vector<Boolean> vistedFaces(m_mesh.GetNumFaces(), false);
 
     // Keep a track of the last polygon segment that checked
     UInt polygonIndexStart = 0;
