@@ -2405,20 +2405,12 @@ std::vector<int> Mesh2D::NodeMaskFromEdgeMask(std::vector<int> const& edgeMask) 
 std::vector<int> Mesh2D::NodeMaskFromPolygon(const Polygons& polygon, bool inside) const
 {
     std::vector<int> nodeMask(GetNumNodes(), 0);
-    const auto nodePolygonIndices = polygon.PointsInPolygons(m_nodes);
+    const auto nodeIsInPolygon = polygon.PointsInPolygons(m_nodes);
 
-    for (UInt i = 0; i < nodeMask.size(); ++i)
+    #pragma omp parallel for
+    for (int i = 0; i < static_cast<int>(nodeMask.size()); ++i)
     {
-        bool isInPolygon = nodePolygonIndices[i];
-        if (!inside)
-        {
-            isInPolygon = !isInPolygon;
-        }
-        nodeMask[i] = 0;
-        if (isInPolygon)
-        {
-            nodeMask[i] = 1;
-        }
+        nodeMask[i] = static_cast<int>(inside == nodeIsInPolygon[i]);
     }
 
     return nodeMask;
