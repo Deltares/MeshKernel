@@ -311,10 +311,14 @@ $env:CONAN_BUILD_PROFILE = "$PWD/conan/profiles/windows-msvc-2022"
 cmake -S . -B build-conan-release `
     -G "Visual Studio 17 2022" `
     -A x64 `
-    --install-prefix "D:/development/MeshKernel/install-conan-release" `
-    -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$PWD/conan/cmake/conan_provider.cmake" `
+    -DCMAKE_TOOLCHAIN_FILE="C:/src/conan/cmake/cmake-msvc-rc-workaround.cmake" `
+    -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="C:/src/conan/cmake/conan_provider.cmake" `
+    -DCMAKE_VS_GLOBALS=UseEnv=true `
     -DCMAKE_FIND_PACKAGE_PREFER_CONFIG=ON `
-    "-DCMAKE_PREFIX_PATH=C:/Program Files (x86)/netCDF" `
+    -DCMAKE_INSTALL_PREFIX="C:/src/install-conan-release" `
+    -DCONAN_HOST_PROFILE="C:/src/conan/profiles/windows-msvc-2022" `
+    -DCONAN_BUILD_PROFILE="C:/src/conan/profiles/windows-msvc-2022" `
+    -DCONAN_INSTALL_BUILD_CONFIGURATIONS=Release `
     -DENABLE_UNIT_TESTING=OFF `
     -DENABLE_BENCHMARKING=OFF
 ```
