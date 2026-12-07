@@ -39,7 +39,7 @@ static void BM_DeleteMesh(benchmark::State& state)
 {
 
     // Benchmark for deleting a mesh using a complex polyline pattern
-    // The polygon is defined by a complex polyline that traces the 
+    // The polygon is defined by a complex polyline that traces the
     // mesh boundaries and interior with a zig-zag pattern.
 
     for (auto _ : state)
