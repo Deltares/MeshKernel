@@ -27,6 +27,7 @@
 
 #include <ranges>
 
+#include "MeshKernel/Entities.hpp"
 #include "MeshKernel/Exceptions.hpp"
 #include "MeshKernel/Mesh2DIntersections.hpp"
 #include "MeshKernel/Operations.hpp"
@@ -90,7 +91,7 @@ std::tuple<UInt, UInt> Mesh2DIntersections::GetIntersectionSeed(const Mesh2D& me
                 continue;
             }
 
-            if (!mesh.IsValidEdge(edgeIndex))
+            if (!IsValidEdge(mesh.GetEdge(edgeIndex)))
             {
                 continue;
             }
