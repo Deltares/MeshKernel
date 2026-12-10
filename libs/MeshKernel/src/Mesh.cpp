@@ -1187,7 +1187,7 @@ bool Mesh::IsValidEdge(const UInt edgeId) const
     }
 
     return m_edges[edgeId].first != constants::missing::uintValue && m_edges[edgeId].second != constants::missing::uintValue &&
-        m_nodes[m_edges[edgeId].first].IsValid() && m_nodes[m_edges[edgeId].second].IsValid();
+           m_nodes[m_edges[edgeId].first].IsValid() && m_nodes[m_edges[edgeId].second].IsValid();
 }
 
 bool Mesh::IsValidFace(const UInt faceId) const
