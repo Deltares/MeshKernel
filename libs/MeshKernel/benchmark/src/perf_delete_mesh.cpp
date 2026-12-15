@@ -48,7 +48,7 @@ static void BM_DeleteMesh(benchmark::State& state)
         // that are irrelevant to the benchmark and should not be measured)
         state.PauseTiming();
 
-        const meshkernel::UInt size = static_cast<size_t>(state.range(0));
+        const meshkernel::UInt size = static_cast<meshkernel::UInt>(state.range(0));
         const int N = static_cast<int>(size);
 
         // 1 Setup
