@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.23)
 
-set(MESHKERNEL_VERSION 8.4.1)
+set(MESHKERNEL_VERSION 8.4.2)
 
 project(
   MeshKernel
