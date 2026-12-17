@@ -1,0 +1,15 @@
+$RemoteName = "meshkernel-conan-dev"
+$RemoteUrl = "https://internal-artifacts.deltares.nl/repository/meshkernel-conan-dev/"
+
+# Add remote if it does not exist
+$Remotes = conan remote list --format=json | ConvertFrom-Json
+
+if (-not ($Remotes.name -contains $RemoteName)) {
+    conan remote add $RemoteName $RemoteUrl
+}
+
+# Authenticate
+conan remote auth --strict $RemoteName
+
+# Verify
+conan remote list
