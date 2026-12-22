@@ -10,7 +10,7 @@ if(ENABLE_CONAN_PROVIDER)
     )
 endif()
 
-set(MESHKERNEL_VERSION 8.3.0)
+set(MESHKERNEL_VERSION 8.4.1)
 
 project(
   MeshKernel

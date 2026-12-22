@@ -123,7 +123,7 @@ namespace meshkernel
         /// @brief For each point, compute the index of the polygon including it
         /// @param[in] point The vector of points
         /// @return A vector of booleans to indicate if the point is in polygon
-        [[nodiscard]] std::vector<bool> PointsInPolygons(const std::vector<Point>& point) const;
+        [[nodiscard]] std::vector<Boolean> PointsInPolygons(const std::vector<Point>& point) const;
 
         /// @brief Checks if the polygon is empty
         /// @return True if it is empty, false otherwise
