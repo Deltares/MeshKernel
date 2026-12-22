@@ -703,3 +703,7 @@ elseif ($skipped.Count -gt 0) {
 else {
     Write-Host "`nAll checks passed." -ForegroundColor Green
 }
+
+if ($failed.Count -gt 0) {
+    exit 1
+}
