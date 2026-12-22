@@ -12,6 +12,16 @@ RUN dnf update --assumeyes; \
       which less procps unzip wget git; \
     dnf update --assumeyes && dnf clean metadata
 
+# GCC Versions# Enable gcc-toolset globally, including non-interactive shells
+ENV GCC_TOOLSET_ROOT="/opt/rh/gcc-toolset-${gcc_version}/root"
+
+ENV PATH="${GCC_TOOLSET_ROOT}/usr/bin:${PATH}"
+ENV MANPATH="${GCC_TOOLSET_ROOT}/usr/share/man"
+ENV INFOPATH="${GCC_TOOLSET_ROOT}/usr/share/info"
+ENV PCP_DIR="${GCC_TOOLSET_ROOT}"
+ENV LD_LIBRARY_PATH="${GCC_TOOLSET_ROOT}/usr/lib64"
+ENV PKG_CONFIG_PATH="${GCC_TOOLSET_ROOT}/usr/lib64/pkgconfig"
+
 # Versions
 ENV UV_VERSION=0.13.6
 ENV PYTHON_VERSION=3.14.10
@@ -36,10 +46,5 @@ RUN uv tool install conan
 # Make installed Python available globally
 ENV PATH="/opt/python/bin:/root/.local/bin:$PATH"
 
-# Enable gcc-toolset
-RUN cat <<EOT >> /etc/bashrc
-source /opt/rh/gcc-toolset-${gcc_version}/enable
-EOT
-
 # Detect default conan profile
-RUN source /opt/rh/gcc-toolset-${gcc_version}/enable && conan profile detect --force
+RUN conan profile detect --force
